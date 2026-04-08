@@ -44,11 +44,11 @@ photolib/photolib.sh [OPTIONS]
 Options:
   --dry-run            Preview what would be processed, without writing
   --limit N            Process only the first N new files (for testing)
-  --include-archives   Also process archives_avant_janv_2025 as source
+  --include-archives   Also process archives_photos_originales as source
   --init-manifest      Bootstrap manifest from existing destination files
   --cleanup-dest       Normalize extensions in destination (one-time)
   --reconvert          Reconvert phototeque_adrien files using originals from Telephone/
-                       and archives_avant_janv_2025/ (both sources searched automatically)
+                       and archives_photos_originales/ (both sources searched automatically)
   --finalize-sources   Archive Telephone/ originals + delete them (after --reconvert)
   --archive-orphans    Copy light versions with no original into archives_photos_originales/
   --force FILE         Reprocess a specific source file

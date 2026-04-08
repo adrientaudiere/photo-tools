@@ -66,8 +66,8 @@ check_prerequisites() {
         return 1
     fi
 
-    if [[ ! -d "$KDRIVE" ]]; then
-        log_err "kdrive not mounted at $KDRIVE"
+    if [[ -n "$KDRIVE" && ! -d "$KDRIVE" ]]; then
+        log_err "KDRIVE not mounted at $KDRIVE"
         return 1
     fi
 
@@ -525,7 +525,7 @@ finalize_sources() {
     # add to manifest, and delete from SRC_TELEPHONE.
     # Does NOT create new light files.
 
-    log_print "Building light file index from phototeque_adrien..."
+    log_print "Building light file index from $(basename "$DEST_LIGHT")..."
 
     declare -A in_light
     while IFS= read -r f; do
@@ -551,7 +551,7 @@ finalize_sources() {
     mapfile -t src_files < <(fdfind -t f $FD_EXT . "$SRC_TELEPHONE" 2>/dev/null)
 
     local count_total=${#src_files[@]}
-    log_print "Telephone files to finalize: $count_total"
+    log_print "$(basename "$SRC_TELEPHONE") files to finalize: $count_total"
     [[ "$DRY_RUN" == true ]] && log_print "  (dry-run — no changes will be written)"
 
     local count_done=0 count_ok=0 count_skip=0 count_err=0
@@ -781,9 +781,9 @@ init_manifest() {
     for dest in "${dest_files[@]}"; do
         local base
         base="$(basename "$dest")"
-        # Strip collision suffixes to try to recover the original filename
+        # Strip numeric collision suffixes (_2, _3, …) to recover the original filename
         local clean_name
-        clean_name="$(echo "$base" | sed -E 's/__(evanne|opencam|pictures|evanne_opencam|evanne_pictures)(_[0-9]+)?(\.[^.]+)$/\3/')"
+        clean_name="$(echo "$base" | sed -E 's/_[0-9]+(\.[^.]+)$/\1/')"
 
         # Search in source folders using -g glob (not regex) to avoid dot matching any char
         local found=false

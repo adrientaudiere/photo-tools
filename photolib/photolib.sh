@@ -7,15 +7,18 @@
 # Options:
 #   --dry-run            Preview what would be processed, without writing
 #   --limit N            Process only the first N new files (archives first)
-#   --include-archives   Also process archives_avant_janv_2025 as source
+#   --include-archives   Also process SRC_ARCHIVES as source
 #   --init-manifest      Bootstrap manifest from existing destination files
 #   --cleanup-dest       Normalize extensions in destination (one-time)
-#   --reconvert          Reconvert phototeque_adrien files using originals from Telephone/ and
-#                        archives_avant_janv_2025/ (both sources searched automatically)
-#   --finalize-sources   Archive Telephone/ originals + delete them (after --reconvert)
-#   --archive-orphans    Copy light versions with no original into archives_photos_originales/
+#   --reconvert          Reconvert DEST_LIGHT files using originals from sources
+#   --finalize-sources   Archive source originals + delete them (after --reconvert)
+#   --archive-orphans    Copy light versions with no original into DEST_ARCHIVE
 #   --force FILE         Reprocess a specific source file
-#   --no-delete          Keep source files in Telephone/ after processing
+#   --no-delete          Keep source files after processing
+#   --src DIR            Override SRC_TELEPHONE from conf
+#   --src-archives DIR   Override SRC_ARCHIVES from conf
+#   --dest DIR           Override DEST_LIGHT from conf
+#   --dest-archive DIR   Override DEST_ARCHIVE from conf
 #   -h, --help           Show this help
 #
 set -euo pipefail
@@ -37,6 +40,10 @@ RECONVERT=false
 FINALIZE_SOURCES=false
 ARCHIVE_ORPHANS=false
 FORCE_FILE=""
+CLI_SRC_TELEPHONE=""
+CLI_SRC_ARCHIVES=""
+CLI_DEST_LIGHT=""
+CLI_DEST_ARCHIVE=""
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
@@ -54,8 +61,20 @@ while [[ $# -gt 0 ]]; do
         --force)
             [[ $# -ge 2 ]] || { echo "Error: --force requires a file path" >&2; exit 1; }
             FORCE_FILE="$2"; shift 2 ;;
+        --src)
+            [[ $# -ge 2 ]] || { echo "Error: --src requires a directory path" >&2; exit 1; }
+            CLI_SRC_TELEPHONE="$2"; shift 2 ;;
+        --src-archives)
+            [[ $# -ge 2 ]] || { echo "Error: --src-archives requires a directory path" >&2; exit 1; }
+            CLI_SRC_ARCHIVES="$2"; shift 2 ;;
+        --dest)
+            [[ $# -ge 2 ]] || { echo "Error: --dest requires a directory path" >&2; exit 1; }
+            CLI_DEST_LIGHT="$2"; shift 2 ;;
+        --dest-archive)
+            [[ $# -ge 2 ]] || { echo "Error: --dest-archive requires a directory path" >&2; exit 1; }
+            CLI_DEST_ARCHIVE="$2"; shift 2 ;;
         -h|--help)
-            head -19 "$0" | tail -13
+            head -27 "$0" | tail -21
             exit 0
             ;;
         *)
@@ -64,6 +83,12 @@ while [[ $# -gt 0 ]]; do
             ;;
     esac
 done
+
+# Apply CLI path overrides (take precedence over conf)
+[[ -n "$CLI_SRC_TELEPHONE" ]]  && SRC_TELEPHONE="$CLI_SRC_TELEPHONE"
+[[ -n "$CLI_SRC_ARCHIVES" ]]   && SRC_ARCHIVES="$CLI_SRC_ARCHIVES"
+[[ -n "$CLI_DEST_LIGHT" ]]     && DEST_LIGHT="$CLI_DEST_LIGHT"
+[[ -n "$CLI_DEST_ARCHIVE" ]]   && DEST_ARCHIVE="$CLI_DEST_ARCHIVE"
 
 # ── Setup logging ────────────────────────────────────────────────────────────
 
@@ -145,14 +170,16 @@ local_before=${#all_files[@]}
 while IFS= read -r f; do
     all_files+=("$f")
 done < <(fdfind -t f $FD_EXT . "$SRC_TELEPHONE" 2>/dev/null)
-log_info "Telephone: $((${#all_files[@]} - local_before)) files — Total: ${#all_files[@]}"
+log_info "$(basename "$SRC_TELEPHONE"): $((${#all_files[@]} - local_before)) files — Total: ${#all_files[@]}"
 
 # ── Load manifest ────────────────────────────────────────────────────────────
 
 declare -A processed
+PROCESSED_COUNT=0
 if [[ -f "$MANIFEST" ]]; then
     while IFS= read -r line; do
         processed["$line"]=1
+        PROCESSED_COUNT=$((PROCESSED_COUNT + 1))
     done < "$MANIFEST"
 fi
 
@@ -168,9 +195,9 @@ if [[ $LIMIT -gt 0 && $COUNT_TOTAL -gt $LIMIT ]]; then
     COUNT_TOTAL=$LIMIT
 fi
 
-echo " ${#all_files[@]} found, $COUNT_TOTAL to process (${#processed[@]} already done)"
+echo " ${#all_files[@]} found, $COUNT_TOTAL to process ($PROCESSED_COUNT already done)"
 [[ "$DRY_RUN" == true ]] && echo "  (dry-run — no changes will be written)"
-log_info "COUNT_TOTAL=$COUNT_TOTAL already_done=${#processed[@]}"
+log_info "COUNT_TOTAL=$COUNT_TOTAL already_done=$PROCESSED_COUNT"
 
 # ── Process files ────────────────────────────────────────────────────────────
 
